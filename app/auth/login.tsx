@@ -1,13 +1,14 @@
+import { LoftColors } from "@/constants/theme";
 import { useAuthStore } from "@/store/authStore";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Pressable,
   ScrollView,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,153 +19,206 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [nombre, setNombre] = useState("");
   const [isRegister, setIsRegister] = useState(false);
-  const { iniciarSesion, registrarse, cargando, error } = useAuthStore();
+  const [mostrarPassword, setMostrarPassword] = useState(false);
+  const { iniciarSesion, registrarse, cargando } = useAuthStore();
 
   const handleLogin = async () => {
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'Por favor completa email y contraseña'
+        type: "error",
+        text1: "Faltan datos",
+        text2: "Por favor escribe tu correo y contraseña",
       });
       return;
     }
 
     try {
       if (isRegister) {
-        if (!nombre) {
+        if (!nombre.trim()) {
           Toast.show({
-            type: 'error',
-            text1: 'Error',
-            text2: 'Por favor ingresa tu nombre completo'
+            type: "error",
+            text1: "Falta tu nombre",
+            text2: "Por favor escribe tu nombre completo",
           });
           return;
         }
-        await registrarse(email, password, nombre);
+        await registrarse(email.trim(), password, nombre.trim());
         Toast.show({
-          type: 'success',
-          text1: 'Éxito',
-          text2: 'Cuenta creada correctamente'
+          type: "success",
+          text1: "Cuenta creada",
+          text2: "Ya puedes entrar a tu palomar",
         });
         setIsRegister(false);
       } else {
-        await iniciarSesion(email, password);
+        await iniciarSesion(email.trim(), password);
         router.replace("/");
       }
-    } catch (err: any) {
+    } catch {
       Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: useAuthStore.getState().error || "Ocurrió un error al autenticar"
+        type: "error",
+        text1: "No se pudo entrar",
+        text2:
+          useAuthStore.getState().error ||
+          "Revisa tu correo y contraseña e intenta de nuevo",
       });
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <SafeAreaView className="flex-1 bg-canvas">
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
-        className="px-4 py-10"
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: "center",
+          paddingHorizontal: 20,
+          paddingVertical: 32,
+        }}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Logo */}
-        <View className="mb-10 items-center">
-          <View className="bg-blue-50 p-5 rounded-full mb-4">
-            <Text className="text-6xl">🐦</Text>
+        <View className="w-full max-w-md mx-auto">
+          {/* Emblema del Palomar */}
+          <View className="mb-8 items-center">
+            <View
+              className="w-24 h-24 rounded-full bg-primary items-center justify-center mb-4"
+              style={{
+                borderWidth: 4,
+                borderColor: LoftColors.accentSoft,
+              }}
+            >
+              <MaterialCommunityIcons name="bird" size={50} color="#FFFFFF" />
+            </View>
+            <View className="bg-accent-soft px-4 py-1.5 rounded-full border border-amber-300 mb-3">
+              <Text className="text-accent font-bold text-sm tracking-wider uppercase">
+                Cuaderno Colombófilo
+              </Text>
+            </View>
+            <Text className="text-4xl font-extrabold text-ink tracking-tight text-center">
+              Pigeon Apps
+            </Text>
+            <Text className="text-ink-secondary mt-2 text-center text-lg leading-6">
+              Control claro de anillos, vacunas y árbol genealógico de tu palomar
+            </Text>
           </View>
-          <Text className="text-4xl font-extrabold text-gray-800 tracking-tight text-center">
-            Pigeon Apps
-          </Text>
-          <Text className="text-gray-500 mt-2 text-center text-base font-medium">
-            Gestor inteligente para tu criadero
-          </Text>
-        </View>
 
-        {/* Contenedor Principal superpuesto (Card) */}
-        <View className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
-          {/* Título */}
-          <Text className="text-2xl font-bold text-gray-800 mb-6 text-center">
-            {isRegister ? "Crear Cuenta" : "Iniciar Sesión"}
-          </Text>
+          {/* Tarjeta de Acceso */}
+          <View className="bg-surface rounded-3xl p-6 border-2 border-border-strong shadow-sm">
+            <Text className="text-2xl font-bold text-ink mb-6 text-center">
+              {isRegister ? "Crear Cuenta Nueva" : "Entrar a Mi Palomar"}
+            </Text>
 
-          {/* Nombre (solo registro) */}
-          {isRegister && (
-            <View className="mb-4">
-              <Text className="text-sm font-semibold text-gray-700 mb-1">
-                Nombre Completo
+            {/* Nombre (solo registro) */}
+            {isRegister && (
+              <View className="mb-5">
+                <Text className="text-base font-bold text-ink mb-2">
+                  Nombre Completo
+                </Text>
+                <TextInput
+                  className="bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 border-border-strong text-ink text-lg"
+                  placeholder="Ej: Don Roberto García"
+                  value={nombre}
+                  onChangeText={setNombre}
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  editable={!cargando}
+                  placeholderTextColor={LoftColors.placeholder}
+                />
+              </View>
+            )}
+
+            {/* Correo Electrónico */}
+            <View className="mb-5">
+              <Text className="text-base font-bold text-ink mb-2">
+                Correo Electrónico
               </Text>
               <TextInput
-                className="bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 text-gray-800"
-                placeholder="Ej: Juan Pérez"
-                value={nombre}
-                onChangeText={setNombre}
-                autoCapitalize="words"
+                className="bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 border-border-strong text-ink text-lg"
+                placeholder="ejemplo@correo.com"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
                 editable={!cargando}
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={LoftColors.placeholder}
               />
             </View>
-          )}
 
-          {/* Email */}
-          <View className="mb-4">
-            <Text className="text-sm font-semibold text-gray-700 mb-1">
-              Correo Electrónico
-            </Text>
-            <TextInput
-              className="bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 text-gray-800"
-              placeholder="Ej: usuario@correo.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              editable={!cargando}
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
+            {/* Contraseña con botón de Mostrar/Ocultar */}
+            <View className="mb-6">
+              <View className="flex-row justify-between items-center mb-2">
+                <Text className="text-base font-bold text-ink">Contraseña</Text>
+                <Pressable
+                  onPress={() => setMostrarPassword((prev) => !prev)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
+                  className="flex-row items-center px-3 py-1.5 rounded-lg bg-surface-muted active:opacity-75"
+                >
+                  <MaterialCommunityIcons
+                    name={mostrarPassword ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color={LoftColors.ink}
+                  />
+                  <Text className="text-ink font-bold text-sm ml-1.5">
+                    {mostrarPassword ? "Ocultar" : "Ver"}
+                  </Text>
+                </Pressable>
+              </View>
+              <TextInput
+                className="bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 border-border-strong text-ink text-lg"
+                placeholder="Escribe tu contraseña"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!mostrarPassword}
+                autoComplete={isRegister ? "new-password" : "current-password"}
+                editable={!cargando}
+                placeholderTextColor={LoftColors.placeholder}
+              />
+            </View>
 
-          {/* Password */}
-          <View className="mb-6">
-            <Text className="text-sm font-semibold text-gray-700 mb-1">
-              Contraseña
-            </Text>
-            <TextInput
-              className="bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 text-gray-800"
-              placeholder="••••••••"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              editable={!cargando}
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
+            {/* Botón Principal */}
+            <Pressable
+              onPress={handleLogin}
+              disabled={cargando}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isRegister ? "Crear cuenta nueva" : "Iniciar sesión"
+              }
+              className="bg-primary active:bg-primary-dark min-h-[58px] px-5 py-4 rounded-2xl mb-4 flex-row justify-center items-center shadow-sm"
+            >
+              {cargando ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <>
+                  <MaterialCommunityIcons
+                    name={isRegister ? "account-plus" : "login"}
+                    size={24}
+                    color="#FFFFFF"
+                  />
+                  <Text className="text-center font-bold text-white text-xl ml-2.5">
+                    {isRegister ? "Crear Cuenta" : "Iniciar Sesión"}
+                  </Text>
+                </>
+              )}
+            </Pressable>
 
-          {/* Login Button */}
-          <TouchableOpacity
-            onPress={handleLogin}
-            disabled={cargando}
-            className="bg-primary py-4 rounded-xl mb-4 flex-row justify-center shadow-sm"
-          >
-            {cargando ? (
-              <ActivityIndicator color="white" size="small" />
-            ) : (
-              <Text className="text-center font-bold text-white text-lg">
-                {isRegister ? "Crear Cuenta" : "Iniciar Sesión"}
+            {/* Cambiar entre Iniciar Sesión y Registro */}
+            <Pressable
+              onPress={() => setIsRegister((prev) => !prev)}
+              disabled={cargando}
+              accessibilityRole="button"
+              className="min-h-[50px] py-3 px-4 rounded-xl bg-surface-muted active:opacity-80 justify-center items-center"
+            >
+              <Text className="text-center text-ink text-base font-medium">
+                {isRegister ? "¿Ya tienes cuenta? " : "¿Primera vez aquí? "}
+                <Text className="font-extrabold text-primary underline">
+                  {isRegister ? "Inicia Sesión" : "Regístrate"}
+                </Text>
               </Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Toggle Register/Login */}
-          <TouchableOpacity
-            onPress={() => setIsRegister(!isRegister)}
-            disabled={cargando}
-            className="py-2"
-          >
-            <Text className="text-center text-gray-600 text-sm">
-              {isRegister ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? "}
-              <Text className="font-bold text-primary">
-                {isRegister ? "Inicia Sesión" : "Regístrate"}
-              </Text>
-            </Text>
-          </TouchableOpacity>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

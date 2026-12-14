@@ -1,16 +1,13 @@
-import { Tabs, Redirect } from "expo-router";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Redirect, Tabs } from "expo-router";
 import React from "react";
-
-import { HapticTab } from "@/components/haptic-tab";
-import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
-import { useAuthStore } from "@/store/authStore";
-
 import { Platform } from "react-native";
 
+import { HapticTab } from "@/components/haptic-tab";
+import { LoftColors } from "@/constants/theme";
+import { useAuthStore } from "@/store/authStore";
+
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
   const { user, cargando } = useAuthStore();
 
   if (cargando) return null;
@@ -21,26 +18,31 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: "#0d9488", // Esmeralda Iridiscente para el tab activo
-        tabBarInactiveTintColor: "#9CA3AF", // Gris para los inactivos
+        tabBarActiveTintColor: LoftColors.primary,
+        tabBarInactiveTintColor: LoftColors.inkSecondary,
         headerShown: false,
         tabBarButton: HapticTab,
+        tabBarLabelStyle: {
+          fontSize: 14,
+          fontWeight: "700",
+          marginTop: 2,
+        },
         tabBarStyle: {
-          backgroundColor: "#ffffff", // Fondo blanco limpio
-          borderTopWidth: 1,
-          borderTopColor: "#F3F4F6", // Borde sutil
-          paddingBottom: Platform.OS === "ios" ? 25 : 10,
+          backgroundColor: LoftColors.surface,
+          borderTopWidth: 2,
+          borderTopColor: LoftColors.border,
+          paddingBottom: Platform.OS === "ios" ? 24 : 10,
           paddingTop: 10,
-          minHeight: Platform.OS === "ios" ? 85 : 70,
+          minHeight: Platform.OS === "ios" ? 90 : 78,
           ...Platform.select({
             web: {
-              boxShadow: "0px -4px 10px rgba(0, 0, 0, 0.1)" as any,
+              boxShadow: "0px -4px 12px rgba(28, 25, 23, 0.08)" as any,
             },
             default: {
-              elevation: 10, // Sombra en Android
-              shadowColor: "#000", // Sombra en iOS
-              shadowOpacity: 0.1,
-              shadowRadius: 10,
+              elevation: 8,
+              shadowColor: "#1C1917",
+              shadowOpacity: 0.08,
+              shadowRadius: 8,
             },
           }),
         },
@@ -49,18 +51,14 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="house.fill" color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="perfil"
-        options={{
-          title: "Perfil",
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="person.fill" color={color} />
+          title: "Inicio",
+          tabBarAccessibilityLabel: "Inicio del palomar",
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? "home-variant" : "home-variant-outline"}
+              size={30}
+              color={color}
+            />
           ),
         }}
       />
@@ -68,8 +66,23 @@ export default function TabLayout() {
         name="palomas"
         options={{
           title: "Palomas",
+          tabBarAccessibilityLabel: "Lista de mis palomas",
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="bird.fill" color={color} />
+            <MaterialCommunityIcons name="bird" size={30} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="perfil"
+        options={{
+          title: "Perfil",
+          tabBarAccessibilityLabel: "Mi perfil de criador",
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? "account-circle" : "account-circle-outline"}
+              size={30}
+              color={color}
+            />
           ),
         }}
       />

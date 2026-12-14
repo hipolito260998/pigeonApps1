@@ -1,28 +1,80 @@
 import { ArbolGenealogicoPaloma } from "@/components/ArbolGenealogicoPaloma";
+import { BarraInferiorNav } from "@/components/BarraInferiorNav";
+import { LoftColors } from "@/constants/theme";
 import { palomaService } from "@/services/palomaService";
 import { useAuthStore } from "@/store/authStore";
 import { usePalomaStore } from "@/store/palomaStore";
+import { useParejaStore } from "@/store/parejaStore";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-  Alert,
   Dimensions,
   Image,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const formatearFecha = (fecha?: Date | string) => {
+  if (!fecha) return "No registrada";
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return "No registrada";
+  return d.toLocaleDateString("es-MX", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+};
+
+const formatearEstado = (estado: string) => {
+  switch (estado) {
+    case "activa":
+      return {
+        label: "Activa",
+        bg: "bg-emerald-100 border-emerald-300",
+        text: "text-primary",
+      };
+    case "vendida":
+      return {
+        label: "Vendida",
+        bg: "bg-blue-100 border-blue-300",
+        text: "text-male-ink",
+      };
+    case "fallecida":
+      return {
+        label: "Fallecida",
+        bg: "bg-red-100 border-red-300",
+        text: "text-danger",
+      };
+    case "retirada":
+      return {
+        label: "Retirada",
+        bg: "bg-amber-100 border-amber-300",
+        text: "text-accent",
+      };
+    default:
+      return {
+        label: estado,
+        bg: "bg-surface-muted border-border-strong",
+        text: "text-ink",
+      };
+  }
+};
 
 export default function DetailsPalomaScreen() {
   const params = useLocalSearchParams();
   const palomaId = typeof params.id === "string" ? params.id : "";
   const { palomas, setPalomaSeleccionada } = usePalomaStore();
+  const { parejas } = useParejaStore();
   const { user } = useAuthStore();
+
   const [modalVacuna, setModalVacuna] = useState(false);
   const [nombreVacuna, setNombreVacuna] = useState("");
   const [fechaVacuna, setFechaVacuna] = useState(new Date());
@@ -33,7 +85,9 @@ export default function DetailsPalomaScreen() {
 
   const [modalFotoVisible, setModalFotoVisible] = useState(false);
   const [fotoSeleccionada, setFotoSeleccionada] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
   const screenWidth = Dimensions.get("window").width;
+  const galleryWidth = Math.min(screenWidth - 32, 864);
 
   const paloma = palomas.find((p) => p.id === palomaId);
 
@@ -50,7 +104,7 @@ export default function DetailsPalomaScreen() {
     try {
       const nuevaVacuna = {
         id: Date.now().toString(),
-        nombre: nombreVacuna,
+        nombre: nombreVacuna.trim(),
         fecha: fechaVacuna.toISOString() as unknown as Date,
       };
       const vacunasActualizadas = [...(paloma.vacunas || []), nuevaVacuna];
@@ -75,7 +129,8 @@ export default function DetailsPalomaScreen() {
     if (!paloma || !user?.uid || !vacunaAEliminar) return;
 
     try {
-      const vacunasActualizadas = paloma.vacunas?.filter(v => v.id !== vacunaAEliminar) || [];
+      const vacunasActualizadas =
+        paloma.vacunas?.filter((v) => v.id !== vacunaAEliminar) || [];
       await palomaService.actualizarPaloma(user.uid, {
         ...paloma,
         vacunas: vacunasActualizadas,
@@ -89,12 +144,40 @@ export default function DetailsPalomaScreen() {
 
   if (!paloma) {
     return (
-      <View className="flex-1 bg-gray-50 justify-center items-center">
-        <Text className="text-red-600 text-lg">Paloma no encontrada</Text>
+      <View className="flex-1 bg-canvas justify-center items-center px-6">
+        <View className="bg-surface border-2 border-border-strong p-6 rounded-3xl max-w-md w-full items-center">
+          <MaterialCommunityIcons
+            name="alert-circle-outline"
+            size={44}
+            color={LoftColors.danger}
+          />
+          <Text className="text-ink text-xl font-bold mt-3 text-center">
+            Paloma no encontrada
+          </Text>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            className="mt-5 bg-primary min-h-[50px] px-6 py-3 rounded-xl"
+          >
+            <Text className="text-white font-bold text-lg">Volver</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
+  const esMacho = paloma.sexo === "macho";
+  const estado = formatearEstado(paloma.estado);
+  const anioPaloma =
+    paloma.anio ||
+    (paloma.fechaNacimiento && !Number.isNaN(new Date(paloma.fechaNacimiento).getTime())
+      ? String(new Date(paloma.fechaNacimiento).getFullYear())
+      : "No registrado");
+  const lineaPaloma = paloma.linea?.trim() || "No registrada";
+  const razaPaloma = paloma.raza?.trim() || "No registrada";
+  const parejaPadres = parejas.find(
+    (par) => par.machoId === paloma.padreId && par.hembraId === paloma.madreId,
+  );
   const fotosArray =
     paloma.fotos && paloma.fotos.length > 0
       ? paloma.fotos
@@ -103,203 +186,389 @@ export default function DetailsPalomaScreen() {
         : [];
 
   return (
-    <View className="flex-1 bg-gray-50">
-      {/* Header */}
-      <View className="px-4 py-4 bg-white border-b border-gray-200 flex-row justify-between items-center">
-        <View>
-          <Text className="text-2xl font-bold text-gray-800">
-            {paloma.nombre}
-          </Text>
-          <Text className="text-sm text-gray-600">Anillo: {paloma.anillo}</Text>
+    <View className="flex-1 bg-canvas">
+      {/* Barra Superior de Ficha */}
+      <View className="px-4 py-3.5 bg-surface border-b-2 border-border-strong">
+        <View className="w-full max-w-4xl mx-auto flex-row justify-between items-center gap-2.5">
+          <View className="flex-1 min-w-0">
+            <Text className="text-xl font-extrabold text-ink" numberOfLines={2}>
+              {paloma.nombre}
+            </Text>
+            <View className="flex-row flex-wrap items-center gap-1.5 mt-1.5">
+              <View className="bg-accent-soft border border-amber-400 px-2.5 py-0.5 rounded-lg flex-row items-center">
+                <MaterialCommunityIcons
+                  name="tag-outline"
+                  size={15}
+                  color={LoftColors.accent}
+                />
+                <Text className="text-ink font-extrabold text-sm ml-1">
+                  Anillo: {paloma.anillo}
+                </Text>
+              </View>
+              <View className={`px-2.5 py-0.5 rounded-full border ${estado.bg}`}>
+                <Text className={`text-xs font-bold ${estado.text}`}>
+                  {estado.label}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <Pressable
+            onPress={() => router.push(`/paloma/editar/${paloma.id}` as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Editar ficha de esta paloma"
+            className="bg-primary active:bg-primary-dark min-h-[46px] px-3.5 py-2 rounded-xl flex-row items-center shrink-0 shadow-sm"
+          >
+            <MaterialCommunityIcons
+              name="pencil-outline"
+              size={18}
+              color="#FFFFFF"
+            />
+            <Text className="text-white text-base font-bold ml-1.5">
+              Editar
+            </Text>
+          </Pressable>
         </View>
-        <TouchableOpacity
-          onPress={() => router.push(`/paloma/editar/${paloma.id}` as any)}
-          className="bg-primary px-3 py-2 rounded-lg"
-        >
-          <Text className="text-white text-xs font-semibold">Editar</Text>
-        </TouchableOpacity>
       </View>
 
-      {/* Contenido */}
-      <ScrollView className="flex-1">
-        {/* Foto de la Paloma */}
-        {fotosArray.length > 0 ? (
-          <View>
-            <ScrollView
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              className="h-64 bg-black"
-            >
-              {fotosArray.map((url, index) => (
-                <TouchableOpacity
-                  key={index}
-                  activeOpacity={0.9}
-                  onPress={() => {
-                    setFotoSeleccionada(url);
-                    setModalFotoVisible(true);
-                  }}
-                  style={{ width: screenWidth, height: 256 }}
-                >
-                  <Image
-                    source={{ uri: url }}
-                    className="w-full h-full"
-                    resizeMode="contain"
+      {/* Contenido Principal */}
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 16,
+          paddingBottom: 40,
+        }}
+      >
+        <View className="w-full max-w-4xl mx-auto">
+          {/* Galería de Fotos */}
+          {fotosArray.length > 0 ? (
+            <View className="bg-surface rounded-3xl overflow-hidden border-2 border-border-strong mb-5 shadow-sm">
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                className="h-72 bg-stone-900"
+              >
+                {fotosArray.map((url, index) => (
+                  <Pressable
+                    key={index}
+                    onPress={() => {
+                      setFotoSeleccionada(url);
+                      setModalFotoVisible(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver foto ${index + 1} en pantalla completa`}
+                    style={{ width: galleryWidth, height: 288 }}
+                  >
+                    <Image
+                      source={{ uri: url }}
+                      className="w-full h-full"
+                      resizeMode="contain"
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <View className="px-4 py-3 bg-surface flex-row justify-between items-center border-t border-border-strong">
+                <View className="flex-row items-center">
+                  <MaterialCommunityIcons
+                    name="magnify-plus-outline"
+                    size={20}
+                    color={LoftColors.primary}
                   />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            {fotosArray.length > 1 && (
-              <Text className="absolute bottom-2 right-2 text-white bg-black/50 px-2 py-1 rounded-md text-xs font-bold">
-                Desliza para ver más ({fotosArray.length})
-              </Text>
-            )}
-          </View>
-        ) : (
-          <View className="w-full h-48 bg-gray-200 justify-center items-center">
-            <Text className="text-6xl mb-2">🐦</Text>
-            <Text className="text-gray-500 font-medium">
-              Sin foto registrada
-            </Text>
-          </View>
-        )}
-
-        {/* Información Básica */}
-        <View className="bg-white m-4 p-4 rounded-lg border border-gray-200">
-          <Text className="text-lg font-bold text-gray-800 mb-3">
-            ℹ️ Información
-          </Text>
-
-          <View className="flex-row justify-between py-2 border-b border-gray-200">
-            <Text className="text-gray-600">Raza:</Text>
-            <Text className="font-semibold text-gray-800">{paloma.raza}</Text>
-          </View>
-
-          <View className="flex-row justify-between py-2 border-b border-gray-200">
-            <Text className="text-gray-600">Sexo:</Text>
-            <Text className="font-semibold text-gray-800">
-              {paloma.sexo === "macho" ? "🐦 Macho" : "🐦 Hembra"}
-            </Text>
-          </View>
-
-          <View className="flex-row justify-between py-2 border-b border-gray-200">
-            <Text className="text-gray-600">Color:</Text>
-            <Text className="font-semibold text-gray-800">{paloma.color}</Text>
-          </View>
-
-          <View className="flex-row justify-between py-2 border-b border-gray-200">
-            <Text className="text-gray-600">Nacimiento:</Text>
-            <Text className="font-semibold text-gray-800">
-              {paloma.fechaNacimiento.toLocaleDateString()}
-            </Text>
-          </View>
-
-          <View className="flex-row justify-between py-2">
-            <Text className="text-gray-600">Estado:</Text>
-            <Text className="font-semibold text-gray-800">{paloma.estado}</Text>
-          </View>
-        </View>
-
-        {/* Vacunas */}
-        <View className="bg-white m-4 p-4 rounded-lg border border-gray-200">
-          <View className="flex-row justify-between items-center mb-3">
-            <Text className="text-lg font-bold text-gray-800">
-              💉 Vacunas ({paloma.vacunas?.length || 0})
-            </Text>
-            <TouchableOpacity
-              onPress={() => setModalVacuna(true)}
-              className="bg-blue-100 px-3 py-1 rounded-full"
-            >
-              <Text className="text-blue-700 text-xs font-bold">+ Añadir</Text>
-            </TouchableOpacity>
-          </View>
-
-          {paloma.vacunas && paloma.vacunas.length > 0 ? (
-            paloma.vacunas.map((vacuna) => (
-              <View key={vacuna.id} className="py-2 border-b border-gray-200 flex-row justify-between items-center">
-                <View>
-                  <Text className="font-semibold text-gray-800">
-                    {vacuna.nombre}
-                  </Text>
-                  <Text className="text-sm text-gray-600">
-                    {new Date(vacuna.fecha).toLocaleDateString()}
+                  <Text className="text-ink-secondary text-base font-medium ml-1.5">
+                    Toca la foto para verla más grande
                   </Text>
                 </View>
-                <TouchableOpacity
-                  onPress={() => eliminarVacuna(vacuna.id)}
-                  className="bg-red-100 p-2 rounded-full"
-                >
-                  <Text className="text-red-600 text-xs font-bold">Eliminar</Text>
-                </TouchableOpacity>
+                {fotosArray.length > 1 && (
+                  <View className="bg-surface-muted px-3 py-1 rounded-full border border-border-strong">
+                    <Text className="text-ink font-bold text-sm">
+                      {fotosArray.length} fotos
+                    </Text>
+                  </View>
+                )}
               </View>
-            ))
+            </View>
           ) : (
-            <Text className="text-gray-500 italic">
-              No hay vacunas registradas
-            </Text>
+            <View className="bg-surface rounded-3xl p-8 border-2 border-border-strong justify-center items-center mb-5">
+              <View className="bg-surface-muted w-20 h-20 rounded-full items-center justify-center mb-3 border border-border-strong">
+                <MaterialCommunityIcons
+                  name="camera-off-outline"
+                  size={36}
+                  color={LoftColors.inkSecondary}
+                />
+              </View>
+              <Text className="text-ink font-bold text-lg">
+                Sin foto registrada
+              </Text>
+              <Text className="text-ink-secondary text-base mt-1 text-center">
+                Puedes subir fotos tocando el botón Editar arriba.
+              </Text>
+            </View>
           )}
-        </View>
 
-        {/* Notas */}
-        {paloma.notas ? (
-          <View className="bg-white m-4 p-4 rounded-lg border border-gray-200">
-            <Text className="text-lg font-bold text-gray-800 mb-2">
-              📝 Notas
-            </Text>
-            <Text className="text-gray-700">{paloma.notas}</Text>
+          {/* Información del Ejemplar */}
+          <View className="bg-surface p-5 rounded-3xl border-2 border-border-strong mb-5 shadow-sm">
+            <View className="flex-row items-center mb-4 pb-3 border-b border-border-strong">
+              <View className="bg-primary-soft p-2 rounded-xl mr-3">
+                <MaterialCommunityIcons
+                  name="card-account-details-outline"
+                  size={24}
+                  color={LoftColors.primary}
+                />
+              </View>
+              <Text className="text-xl font-extrabold text-ink">
+                Datos del Ejemplar
+              </Text>
+            </View>
+
+            <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+              <Text className="text-base font-medium text-ink-secondary shrink-0">
+                Año
+              </Text>
+              <Text className="text-lg font-bold text-ink flex-1 text-right">
+                {anioPaloma}
+              </Text>
+            </View>
+
+            <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+              <Text className="text-base font-medium text-ink-secondary shrink-0">
+                Raza
+              </Text>
+              <Text className="text-lg font-bold text-ink flex-1 text-right">
+                {razaPaloma}
+              </Text>
+            </View>
+
+            <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+              <Text className="text-base font-medium text-ink-secondary shrink-0">
+                Línea
+              </Text>
+              <Text className="text-lg font-bold text-ink flex-1 text-right">
+                {lineaPaloma}
+              </Text>
+            </View>
+
+            <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+              <Text className="text-base font-medium text-ink-secondary shrink-0">
+                Sexo
+              </Text>
+              <View
+                className={`px-3 py-1 rounded-lg border flex-row items-center ${
+                  esMacho
+                    ? "bg-male-bg border-blue-300"
+                    : "bg-female-bg border-pink-300"
+                }`}
+              >
+                <MaterialCommunityIcons
+                  name={esMacho ? "gender-male" : "gender-female"}
+                  size={18}
+                  color={esMacho ? LoftColors.maleInk : LoftColors.femaleInk}
+                />
+                <Text
+                  className={`text-base font-bold ml-1.5 ${
+                    esMacho ? "text-male-ink" : "text-female-ink"
+                  }`}
+                >
+                  {esMacho ? "Macho" : "Hembra"}
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+              <Text className="text-base font-medium text-ink-secondary shrink-0">
+                Color / Plumaje
+              </Text>
+              <Text className="text-lg font-bold text-ink flex-1 text-right">
+                {paloma.color}
+              </Text>
+            </View>
+
+            {parejaPadres ? (
+              <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+                <Text className="text-base font-medium text-ink-secondary shrink-0">
+                  Pareja de Padres
+                </Text>
+                <Text className="text-lg font-bold text-primary flex-1 text-right">
+                  {parejaPadres.jaula?.trim() || "Pareja registrada"}
+                </Text>
+              </View>
+            ) : null}
+
+            <View className="flex-row justify-between items-center pt-3.5">
+              <Text className="text-base font-medium text-ink-secondary">
+                Estado actual
+              </Text>
+              <View className={`px-3 py-1 rounded-full border ${estado.bg}`}>
+                <Text className={`text-base font-bold ${estado.text}`}>
+                  {estado.label}
+                </Text>
+              </View>
+            </View>
           </View>
-        ) : null}
 
-        {/* Árbol Genealógico */}
-        <View className="m-4">
-          <Text className="text-lg font-bold text-gray-800 mb-3">
-            🌳 Árbol Genealógico
-          </Text>
+          {/* Vacunas */}
+          <View className="bg-surface p-5 rounded-3xl border-2 border-border-strong mb-5 shadow-sm">
+            <View className="flex-row justify-between items-center mb-4 pb-3 border-b border-border-strong gap-2">
+              <View className="flex-row items-center flex-1">
+                <View className="bg-primary-soft p-2 rounded-xl mr-3">
+                  <MaterialCommunityIcons
+                    name="needle"
+                    size={24}
+                    color={LoftColors.primary}
+                  />
+                </View>
+                <Text className="text-xl font-extrabold text-ink">
+                  Vacunas ({paloma.vacunas?.length || 0})
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => setModalVacuna(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Añadir nueva vacuna"
+                className="bg-primary active:bg-primary-dark min-h-[46px] px-4 py-2 rounded-xl flex-row items-center"
+              >
+                <MaterialCommunityIcons name="plus" size={20} color="#FFFFFF" />
+                <Text className="text-white text-base font-bold ml-1">
+                  Añadir
+                </Text>
+              </Pressable>
+            </View>
+
+            {paloma.vacunas && paloma.vacunas.length > 0 ? (
+              <View className="gap-3">
+                {paloma.vacunas.map((vacuna) => (
+                  <View
+                    key={vacuna.id}
+                    className="bg-canvas p-4 rounded-2xl border border-border-strong flex-row justify-between items-center gap-3"
+                  >
+                    <View className="flex-1">
+                      <Text className="text-lg font-bold text-ink">
+                        {vacuna.nombre}
+                      </Text>
+                      <View className="flex-row items-center mt-1">
+                        <MaterialCommunityIcons
+                          name="calendar"
+                          size={16}
+                          color={LoftColors.inkSecondary}
+                        />
+                        <Text className="text-base text-ink-secondary ml-1.5">
+                          {formatearFecha(vacuna.fecha)}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Pressable
+                      onPress={() => eliminarVacuna(vacuna.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Eliminar vacuna ${vacuna.nombre}`}
+                      className="bg-danger-soft border border-red-300 min-h-[44px] px-3.5 py-2 rounded-xl flex-row items-center active:opacity-80"
+                    >
+                      <MaterialCommunityIcons
+                        name="trash-can-outline"
+                        size={18}
+                        color={LoftColors.danger}
+                      />
+                      <Text className="text-danger text-sm font-bold ml-1">
+                        Quitar
+                      </Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View className="bg-canvas p-4 rounded-2xl border border-border-strong items-center">
+                <Text className="text-ink-secondary text-base text-center">
+                  No hay vacunas anotadas todavía para esta paloma.
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Notas del Criador */}
+          {paloma.notas ? (
+            <View className="bg-surface p-5 rounded-3xl border-2 border-border-strong mb-5 shadow-sm">
+              <View className="flex-row items-center mb-3 pb-3 border-b border-border-strong">
+                <View className="bg-accent-soft p-2 rounded-xl mr-3">
+                  <MaterialCommunityIcons
+                    name="note-text-outline"
+                    size={24}
+                    color={LoftColors.accent}
+                  />
+                </View>
+                <Text className="text-xl font-extrabold text-ink">
+                  Notas del Criador
+                </Text>
+              </View>
+              <Text className="text-ink text-lg leading-7">{paloma.notas}</Text>
+            </View>
+          ) : null}
+
+          {/* Árbol Genealógico */}
           <ArbolGenealogicoPaloma palomaId={palomaId} />
         </View>
       </ScrollView>
 
       {/* Modal para Nueva Vacuna */}
-      <Modal visible={modalVacuna} animationType="fade" transparent={true}>
-        <View
-          className="flex-1 justify-center items-center"
-          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
-        >
-          <View className="bg-white w-11/12 rounded-xl p-5">
-            <Text className="text-lg font-bold text-gray-800 mb-4">
-              💉 Registrar Vacuna
+      <Modal
+        visible={modalVacuna}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setModalVacuna(false)}
+      >
+        <View className="flex-1 justify-center items-center bg-black/60 px-5">
+          <View className="bg-surface w-full max-w-md rounded-3xl p-6 border-2 border-border-strong shadow-xl">
+            <View className="flex-row items-center mb-5">
+              <View className="bg-primary-soft p-2.5 rounded-xl mr-3">
+                <MaterialCommunityIcons
+                  name="needle"
+                  size={24}
+                  color={LoftColors.primary}
+                />
+              </View>
+              <Text className="text-2xl font-extrabold text-ink">
+                Registrar Vacuna
+              </Text>
+            </View>
+
+            <Text className="text-base font-bold text-ink mb-2">
+              Nombre de la vacuna
             </Text>
             <TextInput
-              className="bg-gray-50 border border-gray-300 rounded-lg px-4 py-3 mb-4"
-              placeholder="Nombre de la vacuna (Ej: Newcastle)"
+              className="bg-canvas border-2 border-border-strong rounded-xl px-4 py-3.5 min-h-[54px] text-ink text-lg mb-5"
+              placeholder="Ej: Paramixovirus / Newcastle"
+              placeholderTextColor={LoftColors.placeholder}
               value={nombreVacuna}
               onChangeText={setNombreVacuna}
               autoFocus
             />
 
-            <View className="mb-5">
-              <Text className="text-sm font-semibold text-gray-700 mb-1">
-                Fecha de Aplicación
+            <View className="mb-6">
+              <Text className="text-base font-bold text-ink mb-2">
+                Fecha de aplicación
               </Text>
               {Platform.OS === "web" ? (
                 <input
                   type="date"
-                  value={fechaVacuna.toISOString().split('T')[0]}
+                  value={fechaVacuna.toISOString().split("T")[0]}
                   onChange={(e) => {
+                    if (!e.target.value) return;
                     const newDate = new Date(e.target.value);
-                    // Ajustar zona horaria local para evitar saltos de día
-                    newDate.setMinutes(newDate.getMinutes() + newDate.getTimezoneOffset());
+                    newDate.setMinutes(
+                      newDate.getMinutes() + newDate.getTimezoneOffset(),
+                    );
                     setFechaVacuna(newDate);
                   }}
                   style={{
-                    padding: '12px 16px',
-                    borderRadius: '8px',
-                    border: '1px solid #D1D5DB',
-                    backgroundColor: '#F9FAFB',
-                    color: '#374151',
-                    width: '100%',
-                    fontSize: '16px',
-                    fontFamily: 'inherit',
+                    padding: "14px 16px",
+                    borderRadius: "12px",
+                    border: `2px solid ${LoftColors.border}`,
+                    backgroundColor: LoftColors.canvas,
+                    color: LoftColors.ink,
+                    width: "100%",
+                    fontSize: "18px",
+                    fontFamily: "inherit",
                   }}
                 />
               ) : Platform.OS === "ios" ? (
@@ -308,27 +577,27 @@ export default function DetailsPalomaScreen() {
                     value={fechaVacuna}
                     mode="date"
                     display="default"
-                    onValueChange={(event: any, selectedDate?: Date) => {
+                    onValueChange={(_event: any, selectedDate?: Date) => {
                       if (selectedDate) setFechaVacuna(selectedDate);
                     }}
                   />
                 </View>
               ) : (
                 <>
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => setShowDatePicker(true)}
-                    className="bg-gray-50 px-4 py-3 rounded-lg border border-gray-300"
+                    className="bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 border-border-strong justify-center"
                   >
-                    <Text className="text-gray-700">
-                      {fechaVacuna.toLocaleDateString()}
+                    <Text className="text-ink text-lg font-medium">
+                      {formatearFecha(fechaVacuna)}
                     </Text>
-                  </TouchableOpacity>
+                  </Pressable>
                   {showDatePicker && (
                     <DateTimePicker
                       value={fechaVacuna}
                       mode="date"
                       display="default"
-                      onValueChange={(event: any, selectedDate?: Date) => {
+                      onValueChange={(_event: any, selectedDate?: Date) => {
                         setShowDatePicker(false);
                         if (selectedDate) setFechaVacuna(selectedDate);
                       }}
@@ -339,26 +608,28 @@ export default function DetailsPalomaScreen() {
             </View>
 
             <View className="flex-row gap-3">
-              <TouchableOpacity
+              <Pressable
                 onPress={() => {
                   setModalVacuna(false);
                   setNombreVacuna("");
                   setFechaVacuna(new Date());
                 }}
-                className="flex-1 bg-gray-200 py-3 rounded-lg"
+                accessibilityRole="button"
+                className="flex-1 bg-surface-muted border-2 border-border-strong min-h-[54px] rounded-xl justify-center items-center active:opacity-80"
               >
-                <Text className="text-center font-semibold text-gray-700">
+                <Text className="text-center font-bold text-ink text-lg">
                   Cancelar
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 onPress={agregarVacuna}
-                className="flex-1 bg-primary py-3 rounded-lg"
+                accessibilityRole="button"
+                className="flex-1 bg-primary active:bg-primary-dark min-h-[54px] rounded-xl justify-center items-center"
               >
-                <Text className="text-center font-semibold text-white">
+                <Text className="text-center font-bold text-white text-lg">
                   Guardar
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -372,12 +643,18 @@ export default function DetailsPalomaScreen() {
         onRequestClose={() => setModalFotoVisible(false)}
       >
         <View className="flex-1 bg-black justify-center items-center">
-          <TouchableOpacity
+          <Pressable
             onPress={() => setModalFotoVisible(false)}
-            className="absolute top-12 right-4 z-10 bg-white/20 px-4 py-2 rounded-full"
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar vista de foto"
+            style={{ top: Math.max(insets.top + 12, 24) }}
+            className="absolute right-4 z-10 bg-white min-h-[46px] px-4 py-2 rounded-full flex-row items-center shadow-lg"
           >
-            <Text className="text-white font-bold">✕ Cerrar</Text>
-          </TouchableOpacity>
+            <MaterialCommunityIcons name="close" size={22} color={LoftColors.ink} />
+            <Text className="text-ink font-extrabold text-base ml-1.5">
+              Cerrar
+            </Text>
+          </Pressable>
 
           {fotoSeleccionada && (
             <Image
@@ -390,53 +667,56 @@ export default function DetailsPalomaScreen() {
       </Modal>
 
       {/* Modal para Confirmar Eliminación de Vacuna */}
-      <Modal visible={modalEliminarVacuna} animationType="fade" transparent={true}>
-        <View
-          className="flex-1 justify-center items-center"
-          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
-        >
-          <View className="bg-white w-10/12 max-w-sm rounded-3xl p-8 items-center shadow-lg">
-            <View className="bg-red-50 p-4 rounded-full mb-5">
-              <Text className="text-4xl">🗑️</Text>
+      <Modal
+        visible={modalEliminarVacuna}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setModalEliminarVacuna(false)}
+      >
+        <View className="flex-1 justify-center items-center bg-black/60 px-5">
+          <View className="bg-surface w-full max-w-md rounded-3xl p-6 items-center border-2 border-border-strong shadow-xl">
+            <View className="bg-danger-soft w-16 h-16 rounded-full justify-center items-center mb-4 border-2 border-red-300">
+              <MaterialCommunityIcons
+                name="trash-can-outline"
+                size={32}
+                color={LoftColors.danger}
+              />
             </View>
-            <Text className="text-2xl font-bold text-gray-800 mb-2 text-center">
-              ¿Eliminar Vacuna?
+            <Text className="text-2xl font-extrabold text-ink mb-2 text-center">
+              ¿Quitar esta vacuna?
             </Text>
-            <Text className="text-gray-500 text-center mb-8">
-              Esta acción borrará el registro de la vacuna permanentemente. No podrás deshacerlo.
+            <Text className="text-ink-secondary text-lg text-center leading-6 mb-6">
+              Esta acción borrará el registro de la vacuna de forma permanente.
             </Text>
 
-            <View className="flex-row gap-4 w-full">
-              <TouchableOpacity
+            <View className="flex-row gap-3 w-full">
+              <Pressable
                 onPress={() => {
                   setModalEliminarVacuna(false);
                   setVacunaAEliminar(null);
                 }}
-                className="flex-1 bg-gray-100 py-4 rounded-xl"
+                accessibilityRole="button"
+                className="flex-1 bg-surface-muted border-2 border-border-strong min-h-[54px] rounded-xl justify-center items-center active:opacity-80"
               >
-                <Text className="text-center font-bold text-gray-700">
+                <Text className="text-center font-bold text-ink text-lg">
                   Cancelar
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 onPress={confirmarEliminacion}
-                className="flex-1 bg-red-500 py-4 rounded-xl"
-                style={{
-                  ...Platform.select({
-                    web: { boxShadow: "0px 4px 10px rgba(239, 68, 68, 0.3)" as any },
-                    default: { elevation: 5, shadowColor: "#ef4444", shadowOpacity: 0.3, shadowRadius: 5 },
-                  })
-                }}
+                accessibilityRole="button"
+                className="flex-1 bg-danger min-h-[54px] rounded-xl justify-center items-center active:opacity-85"
               >
-                <Text className="text-center font-bold text-white">
-                  Eliminar
+                <Text className="text-center font-bold text-white text-lg">
+                  Sí, quitar
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         </View>
       </Modal>
-
+      {/* Barra Inferior Persistente */}
+      <BarraInferiorNav seccionActiva="palomas" />
     </View>
   );
 }

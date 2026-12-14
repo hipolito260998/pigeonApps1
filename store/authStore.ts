@@ -1,4 +1,5 @@
 import { auth, database } from '@/config/firebase';
+import { RolUsuario } from '@/types';
 import {
     createUserWithEmailAndPassword,
     onAuthStateChanged,
@@ -7,11 +8,15 @@ import {
     signOut,
     User,
 } from 'firebase/auth';
-import { ref, set as setDB, update } from 'firebase/database';
+import { get, off, onValue, ref, set as setDB, update } from 'firebase/database';
+import Toast from 'react-native-toast-message';
 import { create } from 'zustand';
 
 interface AuthStore {
   user: User | null;
+  role: RolUsuario;
+  isAdmin: boolean;
+  isMaster: boolean;
   cargando: boolean;
   error: string | null;
 
@@ -49,8 +54,25 @@ const getFirebaseErrorMessage = (error: any): string => {
   }
 };
 
+let roleUnsubscribe: (() => void) | null = null;
+let bloqueadoUnsubscribe: (() => void) | null = null;
+
+const limpiarSuscripcionesUsuario = () => {
+  if (roleUnsubscribe) {
+    roleUnsubscribe();
+    roleUnsubscribe = null;
+  }
+  if (bloqueadoUnsubscribe) {
+    bloqueadoUnsubscribe();
+    bloqueadoUnsubscribe = null;
+  }
+};
+
 export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
+  role: "usuario",
+  isAdmin: false,
+  isMaster: false,
   cargando: true,
   error: null,
 
@@ -66,6 +88,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
       await setDB(ref(database, `users/${user.uid}`), {
         email,
         nombre,
+        role: "usuario",
         fechaRegistro: new Date().toISOString(),
       });
 
@@ -83,9 +106,22 @@ export const useAuthStore = create<AuthStore>((set) => ({
     try {
       set({ cargando: true, error: null });
       const { user } = await signInWithEmailAndPassword(auth, email, password);
+
+      // Verificar si la cuenta fue bloqueada por el Master
+      const bloqSnap = await get(ref(database, `users/${user.uid}/bloqueado`));
+      if (bloqSnap.val() === true) {
+        await signOut(auth);
+        const msg = "Tu cuenta ha sido desactivada por el administrador.";
+        set({ user: null, role: "usuario", isAdmin: false, isMaster: false, error: msg, cargando: false });
+        throw new Error(msg);
+      }
+
       set({ user, cargando: false });
     } catch (error: any) {
-      const errorMessage = getFirebaseErrorMessage(error);
+      const errorMessage =
+        error?.message === "Tu cuenta ha sido desactivada por el administrador."
+          ? error.message
+          : getFirebaseErrorMessage(error);
       set({ error: errorMessage, cargando: false });
       throw error;
     }
@@ -94,8 +130,15 @@ export const useAuthStore = create<AuthStore>((set) => ({
   cerrarSesion: async () => {
     try {
       set({ cargando: true });
+      limpiarSuscripcionesUsuario();
       await signOut(auth);
-      set({ user: null, cargando: false });
+      set({
+        user: null,
+        role: "usuario",
+        isAdmin: false,
+        isMaster: false,
+        cargando: false,
+      });
     } catch (error: any) {
       const errorMessage = getFirebaseErrorMessage(error);
       set({ error: errorMessage, cargando: false });
@@ -145,13 +188,76 @@ export const useAuthStore = create<AuthStore>((set) => ({
   setError: (error) => set({ error }),
 
   verificarUsuario: () => {
-    // Si ya estamos escuchando o cargando, evitamos suscribirnos doble
     set({ cargando: true });
-    
+
     onAuthStateChanged(auth, (user) => {
-      // Firebase llamará a esto automáticamente cuando recupere la sesión de AsyncStorage
-      // y también si el usuario cierra sesión o expira su token.
+      limpiarSuscripcionesUsuario();
+
+      if (!user) {
+        set({
+          user: null,
+          role: "usuario",
+          isAdmin: false,
+          isMaster: false,
+          cargando: false,
+        });
+        return;
+      }
+
       set({ user, cargando: false });
+
+      // Asegurar que cuentas antiguas de Authentication aparezcan en Realtime Database para el panel Master
+      const userProfileRef = ref(database, `users/${user.uid}`);
+      get(ref(database, `users/${user.uid}/email`))
+        .then((emailSnap) => {
+          if (!emailSnap.exists()) {
+            update(userProfileRef, {
+              email: user.email || "",
+              nombre: user.displayName || "Criador",
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {});
+
+      const roleRef = ref(database, `users/${user.uid}/role`);
+      onValue(roleRef, (snapshot) => {
+        const valor = snapshot.val();
+        const role: RolUsuario =
+          valor === "master"
+            ? "master"
+            : valor === "admin"
+              ? "admin"
+              : "usuario";
+        set({
+          role,
+          isMaster: role === "master",
+          isAdmin: role === "admin" || role === "master",
+        });
+      });
+      roleUnsubscribe = () => off(roleRef);
+
+      const bloqRef = ref(database, `users/${user.uid}/bloqueado`);
+      onValue(bloqRef, async (snapshot) => {
+        if (snapshot.val() === true) {
+          limpiarSuscripcionesUsuario();
+          await signOut(auth);
+          const msg = "Tu cuenta ha sido desactivada por el administrador.";
+          set({
+            user: null,
+            role: "usuario",
+            isAdmin: false,
+            isMaster: false,
+            error: msg,
+            cargando: false,
+          });
+          Toast.show({
+            type: "error",
+            text1: "Acceso desactivado",
+            text2: msg,
+          });
+        }
+      });
+      bloqueadoUnsubscribe = () => off(bloqRef);
     });
   },
 }));

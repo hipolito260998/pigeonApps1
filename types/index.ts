@@ -10,7 +10,9 @@ export interface Paloma {
   id: string;
   nombre: string;
   anillo: string;
+  anio?: string;
   raza: string;
+  linea?: string;
   sexo: "macho" | "hembra";
   fechaNacimiento: Date;
   color: string;
@@ -38,10 +40,48 @@ export interface ArbolGenealogico {
   hijos: ArbolGenealogico[];
 }
 
+export type RolUsuario = "master" | "admin" | "usuario";
+
 export interface Usuario {
   id: string;
   nombre: string;
   email: string;
+  role?: RolUsuario;
   palomas: string[]; // IDs de palomas
   createdAt: Date;
+}
+
+export interface UsuarioResumen {
+  id: string;
+  nombre: string;
+  email: string;
+  role: RolUsuario;
+  bloqueado?: boolean;
+  fechaRegistro?: string;
+  totalPalomas: number;
+}
+
+export type TipoCatalogo = "razas" | "lineas" | "colores";
+
+export interface CatalogoItem {
+  id: string;
+  nombre: string;
+}
+
+export interface Catalogos {
+  razas: CatalogoItem[];
+  lineas: CatalogoItem[];
+  colores: CatalogoItem[];
+}
+
+export interface Pareja {
+  id: string;
+  machoId: string;
+  hembraId: string;
+  jaula?: string;
+  notas?: string;
+  fechaEmparejamiento: Date;
+  estado: "activa" | "separada";
+  createdAt: Date;
+  updatedAt: Date;
 }
