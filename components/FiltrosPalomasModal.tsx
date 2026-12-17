@@ -6,10 +6,17 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 export interface FiltrosPaloma {
   sexo: "todos" | "macho" | "hembra";
-  estado: "todos" | "activa" | "vendida" | "retirada" | "fallecida";
+  estado:
+    | "todos"
+    | "activa"
+    | "vendida"
+    | "prestada"
+    | "extraviada"
+    | "retirada"
+    | "fallecida";
   anio: string;
+  asociacion: string;
   linea: string;
-  raza: string;
   color: string;
 }
 
@@ -17,8 +24,8 @@ export const FILTROS_INICIALES: FiltrosPaloma = {
   sexo: "todos",
   estado: "todos",
   anio: "",
+  asociacion: "",
   linea: "",
-  raza: "",
   color: "",
 };
 
@@ -43,15 +50,17 @@ export const filtrarPalomas = (
     if (filtros.anio && obtenerAnioPaloma(p) !== filtros.anio) return false;
 
     if (
-      filtros.linea &&
-      (p.linea || "").trim().toLowerCase() !== filtros.linea.toLowerCase()
+      filtros.asociacion &&
+      (p.asociacion || "").trim().toLowerCase() !==
+        filtros.asociacion.toLowerCase()
     ) {
       return false;
     }
 
     if (
-      filtros.raza &&
-      (p.raza || "").trim().toLowerCase() !== filtros.raza.toLowerCase()
+      filtros.linea &&
+      (p.linea || p.raza || "").trim().toLowerCase() !==
+        filtros.linea.toLowerCase()
     ) {
       return false;
     }
@@ -68,9 +77,10 @@ export const filtrarPalomas = (
       const coincide =
         p.nombre?.toLowerCase().includes(termino) ||
         p.anillo?.toLowerCase().includes(termino) ||
+        p.asociacion?.toLowerCase().includes(termino) ||
+        p.asociacionSiglas?.toLowerCase().includes(termino) ||
         anioStr.includes(termino) ||
-        p.raza?.toLowerCase().includes(termino) ||
-        p.linea?.toLowerCase().includes(termino) ||
+        (p.linea || p.raza)?.toLowerCase().includes(termino) ||
         p.color?.toLowerCase().includes(termino);
       if (!coincide) return false;
     }
@@ -84,8 +94,8 @@ export const contarFiltrosActivos = (filtros: FiltrosPaloma): number => {
   if (filtros.sexo !== "todos") count++;
   if (filtros.estado !== "todos") count++;
   if (filtros.anio) count++;
+  if (filtros.asociacion) count++;
   if (filtros.linea) count++;
-  if (filtros.raza) count++;
   if (filtros.color) count++;
   return count;
 };
@@ -107,6 +117,8 @@ const OPCIONES_ESTADO: {
   { val: "todos", label: "Todos" },
   { val: "activa", label: "Activa" },
   { val: "vendida", label: "Vendida" },
+  { val: "prestada", label: "Prestada" },
+  { val: "extraviada", label: "Extraviada" },
   { val: "retirada", label: "Retirada" },
   { val: "fallecida", label: "Fallecida" },
 ];
@@ -142,12 +154,12 @@ export const FiltrosPalomasModal: React.FC<FiltrosPalomasModalProps> = ({
     return Array.from(setAnios).sort((a, b) => b.localeCompare(a));
   }, [palomas]);
 
-  const lineasDisponibles = useMemo(
-    () => extraerUnicos(palomas.map((p) => p.linea)),
+  const asociacionesDisponibles = useMemo(
+    () => extraerUnicos(palomas.map((p) => p.asociacion)),
     [palomas],
   );
-  const razasDisponibles = useMemo(
-    () => extraerUnicos(palomas.map((p) => p.raza)),
+  const lineasDisponibles = useMemo(
+    () => extraerUnicos(palomas.map((p) => p.linea || p.raza)),
     [palomas],
   );
   const coloresDisponibles = useMemo(
@@ -296,7 +308,36 @@ export const FiltrosPalomasModal: React.FC<FiltrosPalomasModalProps> = ({
               </View>
             )}
 
-            {/* 4. Línea */}
+            {/* 4. Asociación */}
+            {asociacionesDisponibles.length > 0 && (
+              <View className="mb-5">
+                <Text className="text-base font-extrabold text-ink mb-2.5 uppercase tracking-wider">
+                  Asociación
+                </Text>
+                <View className="flex-row flex-wrap gap-2.5">
+                  {renderChip("Todas", filtros.asociacion === "", () =>
+                    onChangeFiltros({ ...filtros, asociacion: "" }),
+                  )}
+                  {asociacionesDisponibles.map((asoc) =>
+                    renderChip(
+                      asoc,
+                      filtros.asociacion.toLowerCase() === asoc.toLowerCase(),
+                      () =>
+                        onChangeFiltros({
+                          ...filtros,
+                          asociacion:
+                            filtros.asociacion.toLowerCase() ===
+                            asoc.toLowerCase()
+                              ? ""
+                              : asoc,
+                        }),
+                    ),
+                  )}
+                </View>
+              </View>
+            )}
+
+            {/* 5. Línea */}
             {lineasDisponibles.length > 0 && (
               <View className="mb-5">
                 <Text className="text-base font-extrabold text-ink mb-2.5 uppercase tracking-wider">
@@ -324,9 +365,9 @@ export const FiltrosPalomasModal: React.FC<FiltrosPalomasModalProps> = ({
               </View>
             )}
 
-            {/* 5. Color */}
+            {/* 6. Color */}
             {coloresDisponibles.length > 0 && (
-              <View className="mb-5">
+              <View className="mb-2">
                 <Text className="text-base font-extrabold text-ink mb-2.5 uppercase tracking-wider">
                   Color / Plumaje
                 </Text>
@@ -345,34 +386,6 @@ export const FiltrosPalomasModal: React.FC<FiltrosPalomasModalProps> = ({
                             filtros.color.toLowerCase() === color.toLowerCase()
                               ? ""
                               : color,
-                        }),
-                    ),
-                  )}
-                </View>
-              </View>
-            )}
-
-            {/* 6. Raza */}
-            {razasDisponibles.length > 0 && (
-              <View className="mb-2">
-                <Text className="text-base font-extrabold text-ink mb-2.5 uppercase tracking-wider">
-                  Raza
-                </Text>
-                <View className="flex-row flex-wrap gap-2.5">
-                  {renderChip("Todas", filtros.raza === "", () =>
-                    onChangeFiltros({ ...filtros, raza: "" }),
-                  )}
-                  {razasDisponibles.map((raza) =>
-                    renderChip(
-                      raza,
-                      filtros.raza.toLowerCase() === raza.toLowerCase(),
-                      () =>
-                        onChangeFiltros({
-                          ...filtros,
-                          raza:
-                            filtros.raza.toLowerCase() === raza.toLowerCase()
-                              ? ""
-                              : raza,
                         }),
                     ),
                   )}

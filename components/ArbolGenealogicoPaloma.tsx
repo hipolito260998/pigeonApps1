@@ -76,7 +76,7 @@ const PedigreeCard: React.FC<PedigreeCardProps> = ({
 
   const esMacho = paloma.sexo === "macho";
   const anio = obtenerAnio(paloma);
-  const subtitulo = [paloma.raza, paloma.linea].filter(Boolean).join(" • ");
+  const subtitulo = paloma.linea?.trim() || paloma.raza?.trim() || "";
 
   return (
     <Pressable

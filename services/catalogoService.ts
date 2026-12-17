@@ -13,8 +13,13 @@ import {
 
 const CATALOGOS_REF = "catalogos";
 
-export const CATALOGOS_BASE: Record<TipoCatalogo, string[]> = {
-  razas: ["Mensajera", "Buchona", "Carrier", "Fantail", "King", "Modena"],
+export const ASOCIACIONES_BASE: { nombre: string; siglas: string }[] = [
+  { nombre: "Federación Colombófila Mexicana", siglas: "FCM" },
+  { nombre: "Asociación Colombófila de Jalisco", siglas: "ACJ" },
+  { nombre: "Club Colombófilo Guadalajara", siglas: "CCG" },
+];
+
+export const CATALOGOS_BASE: Record<"lineas" | "colores", string[]> = {
   lineas: [
     "Janssen",
     "Van Loon",
@@ -42,10 +47,17 @@ export const CATALOGOS_BASE: Record<TipoCatalogo, string[]> = {
 const parseLista = (raw: any): CatalogoItem[] => {
   if (!raw || typeof raw !== "object") return [];
   return Object.keys(raw)
-    .map((key) => ({
-      id: key,
-      nombre: typeof raw[key] === "string" ? raw[key] : raw[key]?.nombre || "",
-    }))
+    .map((key) => {
+      const entry = raw[key];
+      if (typeof entry === "string") {
+        return { id: key, nombre: entry };
+      }
+      return {
+        id: key,
+        nombre: entry?.nombre || "",
+        siglas: entry?.siglas ? String(entry.siglas).toUpperCase() : undefined,
+      };
+    })
     .filter((item) => item.nombre.trim().length > 0)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 };
@@ -63,12 +75,12 @@ export const catalogoService = {
         if (snapshot.exists()) {
           const data = snapshot.val();
           callback({
-            razas: parseLista(data.razas),
+            asociaciones: parseLista(data.asociaciones),
             lineas: parseLista(data.lineas),
             colores: parseLista(data.colores),
           });
         } else {
-          callback({ razas: [], lineas: [], colores: [] });
+          callback({ asociaciones: [], lineas: [], colores: [] });
         }
       },
       (error) => {
@@ -80,43 +92,75 @@ export const catalogoService = {
     return () => off(catalogosRef);
   },
 
-  async inicializarSiVacios(): Promise<void> {
-    const snapshot = await get(ref(database, CATALOGOS_REF));
-    if (snapshot.exists()) return;
-
-    const tipos: TipoCatalogo[] = ["razas", "lineas", "colores"];
+  async inicializarSiVacios(tipoEspecifico?: TipoCatalogo): Promise<void> {
     const now = new Date().toISOString();
+    const tipos: TipoCatalogo[] = tipoEspecifico
+      ? [tipoEspecifico]
+      : ["asociaciones", "lineas", "colores"];
+
     for (const tipo of tipos) {
-      for (const nombre of CATALOGOS_BASE[tipo]) {
-        const itemRef = push(ref(database, `${CATALOGOS_REF}/${tipo}`));
-        await set(itemRef, {
-          nombre,
-          createdAt: now,
-        });
+      const snap = await get(ref(database, `${CATALOGOS_REF}/${tipo}`));
+      if (snap.exists()) continue;
+
+      if (tipo === "asociaciones") {
+        for (const asoc of ASOCIACIONES_BASE) {
+          const itemRef = push(ref(database, `${CATALOGOS_REF}/asociaciones`));
+          await set(itemRef, {
+            nombre: asoc.nombre,
+            siglas: asoc.siglas,
+            createdAt: now,
+          });
+        }
+      } else {
+        for (const nombre of CATALOGOS_BASE[tipo]) {
+          const itemRef = push(ref(database, `${CATALOGOS_REF}/${tipo}`));
+          await set(itemRef, {
+            nombre,
+            createdAt: now,
+          });
+        }
       }
     }
   },
 
-  async agregarItem(tipo: TipoCatalogo, nombre: string): Promise<CatalogoItem> {
+  async agregarItem(
+    tipo: TipoCatalogo,
+    nombre: string,
+    siglas?: string,
+  ): Promise<CatalogoItem> {
     const limpio = nombre.trim();
+    const siglasLimpias = siglas?.trim().toUpperCase();
     const itemRef = push(ref(database, `${CATALOGOS_REF}/${tipo}`));
-    await set(itemRef, {
+    const payload: Record<string, any> = {
       nombre: limpio,
       createdAt: new Date().toISOString(),
-    });
-    return { id: itemRef.key || "", nombre: limpio };
+    };
+    if (tipo === "asociaciones" && siglasLimpias) {
+      payload.siglas = siglasLimpias;
+    }
+    await set(itemRef, payload);
+    return {
+      id: itemRef.key || "",
+      nombre: limpio,
+      ...(siglasLimpias ? { siglas: siglasLimpias } : {}),
+    };
   },
 
   async actualizarItem(
     tipo: TipoCatalogo,
     id: string,
     nombre: string,
+    siglas?: string,
   ): Promise<void> {
     const limpio = nombre.trim();
-    await update(ref(database, `${CATALOGOS_REF}/${tipo}/${id}`), {
+    const payload: Record<string, any> = {
       nombre: limpio,
       updatedAt: new Date().toISOString(),
-    });
+    };
+    if (tipo === "asociaciones") {
+      payload.siglas = siglas?.trim().toUpperCase() || "";
+    }
+    await update(ref(database, `${CATALOGOS_REF}/${tipo}/${id}`), payload);
   },
 
   async eliminarItem(tipo: TipoCatalogo, id: string): Promise<void> {

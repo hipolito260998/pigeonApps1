@@ -47,6 +47,18 @@ const formatearEstado = (estado: string) => {
         bg: "bg-blue-100 border-blue-300",
         text: "text-male-ink",
       };
+    case "prestada":
+      return {
+        label: "Prestada",
+        bg: "bg-purple-100 border-purple-300",
+        text: "text-purple-800",
+      };
+    case "extraviada":
+      return {
+        label: "Extraviada",
+        bg: "bg-orange-100 border-orange-300",
+        text: "text-orange-800",
+      };
     case "fallecida":
       return {
         label: "Fallecida",
@@ -173,8 +185,13 @@ export default function DetailsPalomaScreen() {
     (paloma.fechaNacimiento && !Number.isNaN(new Date(paloma.fechaNacimiento).getTime())
       ? String(new Date(paloma.fechaNacimiento).getFullYear())
       : "No registrado");
-  const lineaPaloma = paloma.linea?.trim() || "No registrada";
-  const razaPaloma = paloma.raza?.trim() || "No registrada";
+  const lineaPaloma =
+    paloma.linea?.trim() || paloma.raza?.trim() || "No registrada";
+  const asociacionPaloma = paloma.asociacion?.trim()
+    ? paloma.asociacionSiglas
+      ? `${paloma.asociacionSiglas} — ${paloma.asociacion}`
+      : paloma.asociacion
+    : "";
   const parejaPadres = parejas.find(
     (par) => par.machoId === paloma.padreId && par.hembraId === paloma.madreId,
   );
@@ -322,21 +339,23 @@ export default function DetailsPalomaScreen() {
               </Text>
             </View>
 
+            {asociacionPaloma ? (
+              <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
+                <Text className="text-base font-medium text-ink-secondary shrink-0">
+                  Asociación
+                </Text>
+                <Text className="text-lg font-bold text-ink flex-1 text-right">
+                  {asociacionPaloma}
+                </Text>
+              </View>
+            ) : null}
+
             <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
               <Text className="text-base font-medium text-ink-secondary shrink-0">
                 Año
               </Text>
               <Text className="text-lg font-bold text-ink flex-1 text-right">
                 {anioPaloma}
-              </Text>
-            </View>
-
-            <View className="flex-row justify-between items-center gap-3 py-3.5 border-b border-border-strong">
-              <Text className="text-base font-medium text-ink-secondary shrink-0">
-                Raza
-              </Text>
-              <Text className="text-lg font-bold text-ink flex-1 text-right">
-                {razaPaloma}
               </Text>
             </View>
 

@@ -274,7 +274,7 @@ export default function MasterUsuariosScreen() {
 
           <Text className="text-base text-ink-secondary mb-3.5 leading-6">
             Asigna quién puede ser <Text className="font-bold text-ink">Admin</Text>{" "}
-            (para agregar o borrar razas, líneas y colores) y quién es{" "}
+            (para agregar o borrar asociaciones, líneas y colores) y quién es{" "}
             <Text className="font-bold text-ink">Usuario</Text> normal.
           </Text>
 

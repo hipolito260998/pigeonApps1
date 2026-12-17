@@ -178,7 +178,7 @@ export default function ParejasScreen() {
               {ave.nombre}
             </Text>
             <Text className="text-sm text-ink-secondary font-medium">
-              {[ave.raza, ave.linea, ave.color].filter(Boolean).join(" • ")}
+              {[ave.linea || ave.raza, ave.color].filter(Boolean).join(" • ")}
             </Text>
           </View>
         </View>

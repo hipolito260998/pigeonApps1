@@ -17,6 +17,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const ETIQUETA_ESTADO: Record<string, string> = {
   activa: "Activa",
   vendida: "Vendida",
+  prestada: "Prestada",
+  extraviada: "Extraviada",
   retirada: "Retirada",
   fallecida: "Fallecida",
 };
@@ -57,6 +59,13 @@ export default function PalomasScreen() {
       onRemove: () => setFiltros((f) => ({ ...f, estado: "todos" })),
     });
   }
+  if (filtros.asociacion) {
+    chipsActivos.push({
+      key: "asociacion",
+      label: `Asociación: ${filtros.asociacion}`,
+      onRemove: () => setFiltros((f) => ({ ...f, asociacion: "" })),
+    });
+  }
   if (filtros.linea) {
     chipsActivos.push({
       key: "linea",
@@ -69,13 +78,6 @@ export default function PalomasScreen() {
       key: "color",
       label: `Color: ${filtros.color}`,
       onRemove: () => setFiltros((f) => ({ ...f, color: "" })),
-    });
-  }
-  if (filtros.raza) {
-    chipsActivos.push({
-      key: "raza",
-      label: `Raza: ${filtros.raza}`,
-      onRemove: () => setFiltros((f) => ({ ...f, raza: "" })),
     });
   }
 

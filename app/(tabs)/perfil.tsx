@@ -25,7 +25,7 @@ export default function PerfilScreen() {
   const { user, isAdmin, isMaster, cerrarSesion, actualizarPerfil } =
     useAuthStore();
   const { palomas } = usePalomaStore();
-  const { razas, lineas, colores } = useCatalogoStore();
+  const { asociaciones, lineas, colores } = useCatalogoStore();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editNombre, setEditNombre] = useState(user?.displayName || "");
@@ -393,7 +393,7 @@ export default function PerfilScreen() {
                       Administrar Catálogos
                     </Text>
                     <Text className="text-base text-ink-secondary mt-0.5 leading-5">
-                      Razas ({razas.length}) • Líneas ({lineas.length}) •
+                      Asociaciones ({asociaciones.length}) • Líneas ({lineas.length}) •
                       Colores ({colores.length})
                     </Text>
                   </View>

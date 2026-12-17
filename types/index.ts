@@ -10,6 +10,8 @@ export interface Paloma {
   id: string;
   nombre: string;
   anillo: string;
+  asociacion?: string;
+  asociacionSiglas?: string;
   anio?: string;
   raza: string;
   linea?: string;
@@ -22,7 +24,13 @@ export interface Paloma {
   notas?: string;
   foto?: string;
   fotos?: string[];
-  estado: "activa" | "vendida" | "fallecida" | "retirada";
+  estado:
+    | "activa"
+    | "vendida"
+    | "prestada"
+    | "extraviada"
+    | "fallecida"
+    | "retirada";
   createdAt: Date;
   updatedAt: Date;
 }
@@ -61,15 +69,16 @@ export interface UsuarioResumen {
   totalPalomas: number;
 }
 
-export type TipoCatalogo = "razas" | "lineas" | "colores";
+export type TipoCatalogo = "asociaciones" | "lineas" | "colores";
 
 export interface CatalogoItem {
   id: string;
   nombre: string;
+  siglas?: string;
 }
 
 export interface Catalogos {
-  razas: CatalogoItem[];
+  asociaciones: CatalogoItem[];
   lineas: CatalogoItem[];
   colores: CatalogoItem[];
 }

@@ -316,7 +316,7 @@ export default function HomeScreen() {
                       Administrar Catálogos
                     </Text>
                     <Text className="text-base text-ink-secondary mt-0.5 leading-5">
-                      Agregar, editar o borrar razas, líneas y colores
+                      Agregar, editar o borrar asociaciones, líneas y colores
                     </Text>
                   </View>
                 </View>

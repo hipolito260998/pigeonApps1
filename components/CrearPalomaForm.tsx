@@ -5,7 +5,7 @@ import { storageService } from "@/services/storageService";
 import { useAuthStore } from "@/store/authStore";
 import { usePalomaStore } from "@/store/palomaStore";
 import { useParejaStore } from "@/store/parejaStore";
-import { Paloma, TipoCatalogo } from "@/types";
+import { CatalogoItem, Paloma, TipoCatalogo } from "@/types";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as ImagePicker from "expo-image-picker";
@@ -26,18 +26,26 @@ import Toast from "react-native-toast-message";
 import { z } from "zod";
 
 const palomaSchema = z.object({
+  asociacion: z.string().optional(),
+  asociacionSiglas: z.string().optional(),
   anillo: z.string().trim().min(1, "Por favor escribe el número de anillo"),
   anio: z
     .string()
     .trim()
     .regex(/^\d{4}$/, "Escribe un año de 4 dígitos (Ej: 2025)"),
   sexo: z.enum(["macho", "hembra"]),
-  color: z.string().trim().min(1, "Por favor escribe el color o plumaje"),
-  raza: z.string().trim().min(1, "Por favor escribe la raza"),
-  linea: z.string().trim().min(1, "Por favor escribe la línea"),
+  color: z.string().trim().min(1, "Por favor elige el color o plumaje"),
+  linea: z.string().trim().min(1, "Por favor elige la línea"),
   nombre: z.string().optional(),
   notas: z.string().optional(),
-  estado: z.enum(["activa", "vendida", "fallecida", "retirada"]),
+  estado: z.enum([
+    "activa",
+    "vendida",
+    "prestada",
+    "extraviada",
+    "fallecida",
+    "retirada",
+  ]),
 });
 
 type PalomaFormData = z.infer<typeof palomaSchema>;
@@ -55,6 +63,8 @@ const OPCIONES_ESTADO: {
 }[] = [
   { val: "activa", label: "Activa", icon: "check-circle-outline" },
   { val: "vendida", label: "Vendida", icon: "cash-check" },
+  { val: "prestada", label: "Prestada", icon: "handshake-outline" },
+  { val: "extraviada", label: "Extraviada", icon: "map-marker-question-outline" },
   { val: "retirada", label: "Retirada", icon: "home-outline" },
   { val: "fallecida", label: "Fallecida", icon: "heart-off-outline" },
 ];
@@ -70,6 +80,23 @@ const obtenerAnioInicial = (paloma?: Paloma): string => {
     }
   }
   return String(new Date().getFullYear());
+};
+
+const extraerNumeroSinPrefijo = (anillo?: string, siglas?: string): string => {
+  const limpio = (anillo || "").trim();
+  const s = (siglas || "").trim().toUpperCase();
+  if (!s) return limpio;
+  const prefijo = `${s}-`;
+  if (limpio.toUpperCase().startsWith(prefijo)) {
+    return limpio.slice(prefijo.length);
+  }
+  return limpio;
+};
+
+const construirAnilloCompleto = (numero: string, siglas?: string): string => {
+  const numLimpio = extraerNumeroSinPrefijo(numero, siglas);
+  const s = (siglas || "").trim().toUpperCase();
+  return s ? `${s}-${numLimpio}` : numLimpio;
 };
 
 export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
@@ -164,8 +191,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
       (p) =>
         p.nombre?.toLowerCase().includes(q) ||
         p.anillo?.toLowerCase().includes(q) ||
-        p.raza?.toLowerCase().includes(q) ||
-        p.linea?.toLowerCase().includes(q),
+        (p.linea || p.raza)?.toLowerCase().includes(q),
     );
   }, [tipoPadre, machos, hembras, busquedaPadre]);
 
@@ -181,12 +207,16 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
   } = useForm<PalomaFormData>({
     resolver: zodResolver(palomaSchema),
     defaultValues: {
-      anillo: palomaAEditar?.anillo || "",
+      asociacion: palomaAEditar?.asociacion || "",
+      asociacionSiglas: palomaAEditar?.asociacionSiglas || "",
+      anillo: extraerNumeroSinPrefijo(
+        palomaAEditar?.anillo,
+        palomaAEditar?.asociacionSiglas,
+      ),
       anio: obtenerAnioInicial(palomaAEditar),
       sexo: palomaAEditar?.sexo || "macho",
       color: palomaAEditar?.color || "",
-      raza: palomaAEditar?.raza || "",
-      linea: palomaAEditar?.linea || "",
+      linea: palomaAEditar?.linea || palomaAEditar?.raza || "",
       nombre:
         palomaAEditar?.nombre &&
         palomaAEditar.nombre !== `Anillo ${palomaAEditar.anillo}`
@@ -196,6 +226,31 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
       estado: palomaAEditar?.estado || "activa",
     },
   });
+
+  const asociacionActual = watch("asociacion") || "";
+  const siglasActuales = watch("asociacionSiglas") || "";
+  const numeroAnilloActual = watch("anillo") || "";
+
+  const aplicarAsociacionAlAnillo = (item: CatalogoItem) => {
+    const siglasNuevas = (item.siglas || "").trim().toUpperCase();
+    const siglasAnteriores = siglasActuales.trim().toUpperCase();
+
+    setValue("asociacion", item.nombre);
+    setValue("asociacionSiglas", siglasNuevas);
+
+    // Mantener solo el número editable sin duplicar prefijos viejos o nuevos
+    const sinAnterior = extraerNumeroSinPrefijo(
+      watch("anillo"),
+      siglasAnteriores,
+    );
+    const soloNumero = extraerNumeroSinPrefijo(sinAnterior, siglasNuevas);
+    setValue("anillo", soloNumero);
+  };
+
+  const quitarAsociacion = () => {
+    setValue("asociacion", "");
+    setValue("asociacionSiglas", "");
+  };
 
   const seleccionarFotos = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -239,17 +294,22 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
 
       const anioNumero = parseInt(data.anio, 10) || new Date().getFullYear();
       const fechaNacimientoFinal = new Date(anioNumero, 0, 1, 12, 0, 0);
-      const nombreFinal = data.nombre?.trim() || `Anillo ${data.anillo.trim()}`;
+      const asociacionLimpia = data.asociacion?.trim() || "";
+      const siglasLimpias = data.asociacionSiglas?.trim().toUpperCase() || "";
+      const anilloFinal = construirAnilloCompleto(data.anillo, siglasLimpias);
+      const nombreFinal = data.nombre?.trim() || `Anillo ${anilloFinal}`;
 
       if (palomaAEditar) {
         const palomaActualizada: any = {
           ...palomaAEditar,
-          anillo: data.anillo.trim(),
+          anillo: anilloFinal,
+          asociacion: asociacionLimpia || null,
+          asociacionSiglas: siglasLimpias || null,
           anio: data.anio.trim(),
           sexo: data.sexo,
           color: data.color.trim(),
-          raza: data.raza.trim(),
           linea: data.linea.trim(),
+          raza: data.linea.trim(),
           nombre: nombreFinal,
           notas: data.notas?.trim() || "",
           estado: data.estado,
@@ -281,12 +341,14 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
         });
       } else {
         const nuevaPaloma: Omit<Paloma, "id"> = {
-          anillo: data.anillo.trim(),
+          anillo: anilloFinal,
+          ...(asociacionLimpia ? { asociacion: asociacionLimpia } : {}),
+          ...(siglasLimpias ? { asociacionSiglas: siglasLimpias } : {}),
           anio: data.anio.trim(),
           sexo: data.sexo,
           color: data.color.trim(),
-          raza: data.raza.trim(),
           linea: data.linea.trim(),
+          raza: data.linea.trim(),
           nombre: nombreFinal,
           notas: data.notas?.trim() || "",
           estado: data.estado,
@@ -330,11 +392,54 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
       contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
     >
-      {/* 1. Datos Principales (Anillo, Año, Sexo, Color, Línea, Nombre opcional) */}
+      {/* 1. Datos Principales */}
       <View className="bg-surface p-4 rounded-2xl border-2 border-border-strong mb-5">
         <Text className="text-lg font-extrabold text-ink mb-4">
           Datos de la Paloma
         </Text>
+
+        {/* Asociación (primero, para llenar las siglas en el Anillo) */}
+        <View className="mb-4">
+          <Text className="text-base font-bold text-ink mb-1.5">
+            Asociación (agrega siglas al anillo)
+          </Text>
+          <Pressable
+            onPress={() => setCatalogoActivo("asociaciones")}
+            disabled={isSubmitting}
+            accessibilityRole="button"
+            accessibilityLabel="Elegir asociación del catálogo"
+            className={`px-4 py-3.5 min-h-[54px] rounded-xl border-2 flex-row items-center justify-between active:bg-surface-muted ${
+              asociacionActual
+                ? "bg-primary-soft/60 border-primary"
+                : "bg-canvas border-border-strong"
+            }`}
+          >
+            <View className="flex-row items-center flex-1 min-w-0 pr-2">
+              {siglasActuales ? (
+                <View className="bg-accent-soft border border-amber-400 px-2.5 py-0.5 rounded-md mr-2.5 shrink-0">
+                  <Text className="text-ink font-extrabold text-sm">
+                    {siglasActuales}
+                  </Text>
+                </View>
+              ) : null}
+              <Text
+                className={`text-base flex-1 min-w-0 ${
+                  asociacionActual
+                    ? "text-ink font-bold"
+                    : "text-ink-secondary"
+                }`}
+                numberOfLines={1}
+              >
+                {asociacionActual || "Tocar para elegir asociación..."}
+              </Text>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-down"
+              size={26}
+              color={LoftColors.inkSecondary}
+            />
+          </Pressable>
+        </View>
 
         {/* Anillo + Año */}
         <View className="flex-row gap-2.5 mb-4">
@@ -346,19 +451,36 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
               control={control}
               name="anillo"
               render={({ field: { onChange, value } }) => (
-                <TextInput
-                  className={`bg-canvas px-3 py-3.5 min-h-[54px] rounded-xl border-2 text-ink text-base font-bold ${
+                <View
+                  className={`flex-row items-center bg-canvas min-h-[54px] rounded-xl border-2 overflow-hidden ${
                     errors.anillo ? "border-danger" : "border-border-strong"
                   }`}
-                  placeholder="Ej: MX-25-014"
-                  placeholderTextColor={LoftColors.placeholder}
-                  value={value}
-                  onChangeText={onChange}
-                  autoCapitalize="characters"
-                  editable={!isSubmitting}
-                />
+                >
+                  {siglasActuales ? (
+                    <View className="bg-accent-soft border-r-2 border-amber-400 px-3 self-stretch justify-center items-center shrink-0">
+                      <Text className="text-ink font-extrabold text-base tracking-wide">
+                        {siglasActuales}-
+                      </Text>
+                    </View>
+                  ) : null}
+                  <TextInput
+                    className="flex-1 min-w-0 px-3 py-3 text-ink text-base font-bold"
+                    placeholder={siglasActuales ? "Ej: 25-014" : "Ej: FCM-25-014"}
+                    placeholderTextColor={LoftColors.placeholder}
+                    value={value}
+                    onChangeText={onChange}
+                    autoCapitalize="characters"
+                    editable={!isSubmitting}
+                  />
+                </View>
               )}
             />
+            {siglasActuales && numeroAnilloActual.trim().length > 0 && !errors.anillo && (
+              <Text className="text-xs font-bold text-primary mt-1">
+                Anillo completo:{" "}
+                {construirAnilloCompleto(numeroAnilloActual, siglasActuales)}
+              </Text>
+            )}
             {errors.anillo && (
               <Text className="text-sm font-bold text-danger mt-1.5">
                 {errors.anillo.message}
@@ -500,44 +622,6 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
           )}
         </View>
 
-        {/* Raza (desde Catálogo) */}
-        <View className="mb-4">
-          <Text className="text-base font-bold text-ink mb-1.5">Raza *</Text>
-          <Controller
-            control={control}
-            name="raza"
-            render={({ field: { value } }) => (
-              <Pressable
-                onPress={() => setCatalogoActivo("razas")}
-                disabled={isSubmitting}
-                accessibilityRole="button"
-                accessibilityLabel="Elegir raza del catálogo"
-                className={`bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 flex-row items-center justify-between active:bg-surface-muted ${
-                  errors.raza ? "border-danger" : "border-border-strong"
-                }`}
-              >
-                <Text
-                  className={`text-lg flex-1 pr-2 ${
-                    value ? "text-ink font-bold" : "text-ink-secondary"
-                  }`}
-                >
-                  {value || "Tocar para elegir raza..."}
-                </Text>
-                <MaterialCommunityIcons
-                  name="chevron-down"
-                  size={26}
-                  color={LoftColors.inkSecondary}
-                />
-              </Pressable>
-            )}
-          />
-          {errors.raza && (
-            <Text className="text-sm font-bold text-danger mt-1.5">
-              {errors.raza.message}
-            </Text>
-          )}
-        </View>
-
         {/* Línea (desde Catálogo) */}
         <View className="mb-4">
           <Text className="text-base font-bold text-ink mb-1.5">Línea *</Text>
@@ -586,8 +670,8 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
             name="nombre"
             render={({ field: { onChange, value } }) => (
               <TextInput
-                className="bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 border-border-strong text-ink text-lg"
-                placeholder="Si lo dejas vacío se usará su número de anillo"
+                className="bg-canvas px-4 py-3.5 min-h-[54px] rounded-xl border-2 border-border-strong text-ink text-base"
+                placeholder="Si lo dejas vacío usa el anillo"
                 placeholderTextColor={LoftColors.placeholder}
                 value={value}
                 onChangeText={onChange}
@@ -654,7 +738,6 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
           </Text>
         </View>
 
-        {/* Selector Principal: Elegir Pareja Registrada */}
         <View className="mb-3">
           <Pressable
             onPress={() => {
@@ -669,32 +752,30 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                 : "bg-canvas border-border-strong"
             }`}
           >
-            <View className="flex-row items-center flex-1 pr-2">
-              <View className="bg-surface w-11 h-11 rounded-xl items-center justify-center mr-3 border border-border-strong">
+            <View className="flex-row items-center flex-1 min-w-0 pr-2">
+              <View className="bg-surface w-11 h-11 rounded-xl items-center justify-center mr-3 border border-border-strong shrink-0">
                 <MaterialCommunityIcons
                   name="heart-multiple"
                   size={24}
                   color={LoftColors.primary}
                 />
               </View>
-              <View className="flex-1">
+              <View className="flex-1 min-w-0">
                 {parejaCoincidente ? (
                   <>
                     <Text className="text-ink font-extrabold text-lg">
                       {parejaCoincidente.jaula?.trim() || "Pareja seleccionada"}
                     </Text>
                     <Text className="text-male-ink font-bold text-sm mt-0.5">
-                      Macho: {padreObj?.nombre || "—"} (Anillo:{" "}
-                      {padreObj?.anillo || "—"})
+                      Macho: {padreObj?.nombre || "—"} ({padreObj?.anillo || "—"})
                     </Text>
                     <Text className="text-female-ink font-bold text-sm">
-                      Hembra: {madreObj?.nombre || "—"} (Anillo:{" "}
-                      {madreObj?.anillo || "—"})
+                      Hembra: {madreObj?.nombre || "—"} ({madreObj?.anillo || "—"})
                     </Text>
                   </>
                 ) : (
                   <>
-                    <Text className="text-ink font-bold text-lg">
+                    <Text className="text-ink font-bold text-base">
                       Tocar para asignar Pareja...
                     </Text>
                     <Text className="text-ink-secondary text-sm">
@@ -717,7 +798,6 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
           </Pressable>
         </View>
 
-        {/* Botón opcional para elegir Padre/Madre por separado */}
         <Pressable
           onPress={() => setMostrarSeleccionIndividual((prev) => !prev)}
           accessibilityRole="button"
@@ -761,7 +841,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                       </Text>
                     </>
                   ) : (
-                    <Text className="text-ink-secondary text-lg">
+                    <Text className="text-ink-secondary text-base">
                       Tocar para elegir padre...
                     </Text>
                   )}
@@ -798,7 +878,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                       </Text>
                     </>
                   ) : (
-                    <Text className="text-ink-secondary text-lg">
+                    <Text className="text-ink-secondary text-base">
                       Tocar para elegir madre...
                     </Text>
                   )}
@@ -824,7 +904,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
           name="notas"
           render={({ field: { onChange, value } }) => (
             <TextInput
-              className="bg-canvas px-4 py-3.5 rounded-xl border-2 border-border-strong text-ink text-lg min-h-[110px]"
+              className="bg-canvas px-4 py-3.5 rounded-xl border-2 border-border-strong text-ink text-base min-h-[110px]"
               placeholder="Ej: Premios, vuelos, carácter, observaciones..."
               placeholderTextColor={LoftColors.placeholder}
               value={value}
@@ -927,26 +1007,29 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
         </Pressable>
       </View>
 
-      {/* Modal Selector de Catálogos (Razas, Líneas, Colores) */}
+      {/* Modal Selector de Catálogos (Asociaciones, Líneas, Colores) */}
       <CatalogoSelectorModal
         visible={catalogoActivo !== null}
-        tipo={catalogoActivo || "razas"}
+        tipo={catalogoActivo || "asociaciones"}
         valorActual={
-          catalogoActivo === "razas"
-            ? watch("raza") || ""
+          catalogoActivo === "asociaciones"
+            ? asociacionActual
             : catalogoActivo === "lineas"
               ? watch("linea") || ""
               : watch("color") || ""
         }
-        onSelect={(valor) => {
-          if (catalogoActivo === "razas") {
-            setValue("raza", valor, { shouldValidate: true });
+        onSelect={(item) => {
+          if (catalogoActivo === "asociaciones") {
+            aplicarAsociacionAlAnillo(item);
           } else if (catalogoActivo === "lineas") {
-            setValue("linea", valor, { shouldValidate: true });
+            setValue("linea", item.nombre, { shouldValidate: true });
           } else if (catalogoActivo === "colores") {
-            setValue("color", valor, { shouldValidate: true });
+            setValue("color", item.nombre, { shouldValidate: true });
           }
         }}
+        onClear={
+          catalogoActivo === "asociaciones" ? quitarAsociacion : undefined
+        }
         onClose={() => setCatalogoActivo(null)}
       />
 
@@ -988,7 +1071,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                   color={LoftColors.inkSecondary}
                 />
                 <TextInput
-                  className="flex-1 text-ink text-lg ml-2 py-2"
+                  className="flex-1 min-w-0 text-ink text-base ml-2 py-2"
                   placeholder="Buscar por jaula, anillo o nombre..."
                   placeholderTextColor={LoftColors.placeholder}
                   value={busquedaPareja}
@@ -1070,12 +1153,10 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                       </View>
 
                       <Text className="text-male-ink font-bold text-base">
-                        Macho: {m?.nombre || "No encontrado"} (Anillo:{" "}
-                        {m?.anillo || "—"})
+                        Macho: {m?.nombre || "No encontrado"} ({m?.anillo || "—"})
                       </Text>
                       <Text className="text-female-ink font-bold text-base mt-0.5">
-                        Hembra: {h?.nombre || "No encontrada"} (Anillo:{" "}
-                        {h?.anillo || "—"})
+                        Hembra: {h?.nombre || "No encontrada"} ({h?.anillo || "—"})
                       </Text>
                     </Pressable>
                   );
@@ -1126,7 +1207,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                   color={LoftColors.inkSecondary}
                 />
                 <TextInput
-                  className="flex-1 text-ink text-lg ml-2 py-2"
+                  className="flex-1 min-w-0 text-ink text-base ml-2 py-2"
                   placeholder="Buscar por anillo, línea o nombre..."
                   placeholderTextColor={LoftColors.placeholder}
                   value={busquedaPadre}
@@ -1182,8 +1263,7 @@ export const CrearPalomaForm: React.FC<CrearPalomaFormProps> = ({
                       {p.nombre}
                     </Text>
                     <Text className="text-ink-secondary text-base mt-0.5">
-                      Anillo: {p.anillo} • {p.raza}
-                      {p.linea ? ` (${p.linea})` : ""}
+                      Anillo: {p.anillo} • {p.linea || p.raza}
                     </Text>
                   </Pressable>
                 ))

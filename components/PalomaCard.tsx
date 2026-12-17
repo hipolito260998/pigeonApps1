@@ -23,6 +23,18 @@ const getEstadoBadge = (estado: Paloma["estado"]) => {
         bg: "bg-blue-100 border-blue-300",
         text: "text-male-ink",
       };
+    case "prestada":
+      return {
+        label: "Prestada",
+        bg: "bg-purple-100 border-purple-300",
+        text: "text-purple-800",
+      };
+    case "extraviada":
+      return {
+        label: "Extraviada",
+        bg: "bg-orange-100 border-orange-300",
+        text: "text-orange-800",
+      };
     case "fallecida":
       return {
         label: "Fallecida",
@@ -57,8 +69,7 @@ export const PalomaCard: React.FC<PalomaCardProps> = ({ paloma, onPress }) => {
   const fotoPrincipal =
     paloma.fotos && paloma.fotos.length > 0 ? paloma.fotos[0] : paloma.foto;
   const totalVacunas = paloma.vacunas?.length || 0;
-  const razaTexto = paloma.raza || "—";
-  const lineaTexto = paloma.linea?.trim() || "";
+  const lineaTexto = paloma.linea?.trim() || paloma.raza?.trim() || "—";
   const anioTexto = obtenerAnio(paloma);
 
   return (
@@ -146,17 +157,10 @@ export const PalomaCard: React.FC<PalomaCardProps> = ({ paloma, onPress }) => {
             </View>
           </View>
 
-          {/* Raza, Línea y Color */}
+          {/* Línea y Color */}
           <Text className="text-base text-ink-secondary font-medium leading-6">
-            <Text className="font-bold text-ink">Raza: </Text>
-            {razaTexto}
-            {lineaTexto ? (
-              <>
-                {"  •  "}
-                <Text className="font-bold text-ink">Línea: </Text>
-                {lineaTexto}
-              </>
-            ) : null}
+            <Text className="font-bold text-ink">Línea: </Text>
+            {lineaTexto}
             {"  •  "}
             <Text className="font-bold text-ink">Color: </Text>
             {paloma.color}

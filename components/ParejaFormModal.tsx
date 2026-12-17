@@ -376,7 +376,7 @@ export const ParejaFormModal: React.FC<ParejaFormModalProps> = ({
                             {ave.nombre}
                           </Text>
                           <Text className="text-base text-ink-secondary">
-                            {[ave.raza, ave.linea, ave.color]
+                            {[ave.linea || ave.raza, ave.color]
                               .filter(Boolean)
                               .join(" • ")}
                           </Text>
@@ -455,9 +455,7 @@ export const ParejaFormModal: React.FC<ParejaFormModalProps> = ({
                           </View>
                           <Text className="text-base text-male-ink font-bold">
                             Macho •{" "}
-                            {[machoSeleccionado.raza, machoSeleccionado.linea]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {machoSeleccionado.linea || machoSeleccionado.raza}
                           </Text>
                         </>
                       ) : (
@@ -524,9 +522,7 @@ export const ParejaFormModal: React.FC<ParejaFormModalProps> = ({
                           </View>
                           <Text className="text-base text-female-ink font-bold">
                             Hembra •{" "}
-                            {[hembraSeleccionada.raza, hembraSeleccionada.linea]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {hembraSeleccionada.linea || hembraSeleccionada.raza}
                           </Text>
                         </>
                       ) : (
